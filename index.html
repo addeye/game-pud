@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Dunia Belajar - PAUD & TK</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg: #FFF8F0;
+            --fg: #2D3436;
+            --muted: #7F8C8D;
+            --accent: #FF6B35;
+            --card: #FFFFFF;
+            --border: #F0E6D8;
+            --green: #06D6A0;
+            --blue: #118AB2;
+            --yellow: #FFD166;
+            --pink: #EF476F;
+            --purple: #7B2CBF;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+        /* Polka dot pattern */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: radial-gradient(circle, #ddd0c2 1.2px, transparent 1.2px);
+            background-size: 28px 28px;
+            opacity: 0.35;
+            pointer-events: none;
+            z-index: 0;
+        }
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            transition: opacity 0.5s;
+        }
+        #loading-screen.hide { opacity: 0; pointer-events: none; }
+        .ldots { display: flex; gap: 10px; }
+        .ldot {
+            width: 14px; height: 14px; border-radius: 50%;
+            animation: bdot 1.2s ease-in-out infinite;
+        }
+        .ldot:nth-child(1) { background: var(--accent); animation-delay: 0s; }
+        .ldot:nth-child(2) { background: var(--green); animation-delay: 0.15s; }
+        .ldot:nth-child(3) { background: var(--blue); animation-delay: 0.3s; }
+        .ldot:nth-child(4) { background: var(--yellow); animation-delay: 0.45s; }
+        @keyframes bdot {
+            0%,80%,100% { transform: scale(0.5); opacity: 0.3; }
+            40% { transform: scale(1.3); opacity: 1; }
+        }
+        #app-root { display: none; position: relative; z-index: 1; }
+        #app-root.show { display: block; }
+        /* Floating background blobs */
+        .bg-blob {
+            position: fixed; border-radius: 50%; opacity: 0.1;
+            pointer-events: none; z-index: 0;
+            animation: floatBlob var(--dur, 10s) ease-in-out infinite;
+            animation-delay: var(--del, 0s);
+        }
+        @keyframes floatBlob {
+            0%,100% { transform: translate(0,0) scale(1); }
+            33% { transform: translate(20px,-30px) scale(1.05); }
+            66% { transform: translate(-15px,15px) scale(0.95); }
+        }
+        .card-tap { touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+        .card-tap:focus { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 16px; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react/": "https://esm.sh/react@18.2.0/",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "framer-motion": "https://esm.sh/framer-motion@11.0.0?external=react,react-dom",
+            "htm": "https://esm.sh/htm@3.1.1"
+        }
+    }
+    </script>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" role="alert" aria-live="polite">
+        <div style="font-size:clamp(32px,8vw,52px);font-weight:700;color:var(--accent);text-shadow:2px 3px 0 rgba(0,0,0,0.08);">
+            Dunia Belajar
+        </div>
+        <div style="font-size:16px;color:var(--muted);">Sedang menyiapkan keajaiban...</div>
+        <div class="ldots"><div class="ldot"></div><div class="ldot"></div><div class="ldot"></div><div class="ldot"></div></div>
+    </div>
+
+    <!-- Background Blobs -->
+    <div class="bg-blob" style="width:280px;height:280px;background:var(--accent);top:-90px;right:-70px;--dur:12s;--del:0s;"></div>
+    <div class="bg-blob" style="width:200px;height:200px;background:var(--green);bottom:8%;left:-50px;--dur:14s;--del:2s;"></div>
+    <div class="bg-blob" style="width:160px;height:160px;background:var(--yellow);top:35%;right:-30px;--dur:11s;--del:4s;"></div>
+    <div class="bg-blob" style="width:220px;height:220px;background:var(--pink);bottom:-70px;left:25%;--dur:13s;--del:1s;"></div>
+    <div class="bg-blob" style="width:140px;height:140px;background:var(--blue);top:15%;left:10%;--dur:15s;--del:3s;"></div>
+
+    <div id="app-root"></div>
+
+    <script type="module">
+        /* ============================================
+           IMPORTS
+        ============================================ */
+        let React, motion, AnimatePresence, html, createRoot, useState, useEffect, useCallback, useMemo;
+        try {
+            React = await import('react');
+            ({ useState, useEffect, useCallback, useMemo } = React);
+            ({ createRoot } = await import('react-dom/client'));
+            const fm = await import('framer-motion');
+            motion = fm.motion;
+            AnimatePresence = fm.AnimatePresence;
+            const htmMod = await import('htm');
+            html = htmMod.default.bind(React.createElement);
+        } catch (e) {
+            document.getElementById('loading-screen').innerHTML =
+                '<p style="color:#EF476F;font-size:18px;padding:20px;text-align:center;">Gagal memuat aplikasi. Pastikan koneksi internet aktif, lalu refresh halaman.</p>';
+            throw e;
+        }
+
+        /* ============================================
+           AUDIO UTILITIES
+        ============================================ */
+        let audioCtx = null;
+        function getAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+        function tone(freq, dur, type = 'sine', vol = 0.18) {
+            try {
+                const c = getAudio(), o = c.createOscillator(), g = c.createGain();
+                o.type = type; o.frequency.value = freq;
+                g.gain.setValueAtTime(vol, c.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+                o.connect(g); g.connect(c.destination);
+                o.start(); o.stop(c.currentTime + dur);
+            } catch (_) {}
+        }
+        function sfxClick() { tone(660, 0.07); }
+        function sfxCorrect() { tone(523, 0.1); setTimeout(() => tone(659, 0.1), 70); setTimeout(() => tone(784, 0.2), 140); }
+        function sfxWrong() { tone(220, 0.2, 'sawtooth', 0.12); }
+        function sfxPop() { tone(880, 0.05, 'sine', 0.12); }
+
+        /* ============================================
+           DATA
+        ============================================ */
+        const HURUF = [
+            { h:'A', k:'Apel', e:'🍎', c:'#EF476F' }, { h:'B', k:'Balon', e:'🎈', c:'#FF6B35' },
+            { h:'C', k:'Ceri', e:'🍒', c:'#E63946' }, { h:'D', k:'Domba', e:'🐑', c:'#457B9D' },
+            { h:'E', k:'Es Krim', e:'🍦', c:'#F4A261' }, { h:'F', k:'Flamingo', e:'🦩', c:'#FF85A1' },
+            { h:'G', k:'Gajah', e:'🐘', c:'#6C757D' }, { h:'H', k:'Helikopter', e:'🚁', c:'#118AB2' },
+            { h:'I', k:'Ikan', e:'🐟', c:'#0077B6' }, { h:'J', k:'Jeruk', e:'🍊', c:'#FF9F1C' },
+            { h:'K', k:'Kucing', e:'🐱', c:'#E9C46A' }, { h:'L', k:'Labu', e:'🎃', c:'#FB8500' },
+            { h:'M', k:'Matahari', e:'☀️', c:'#FFD166' }, { h:'N', k:'Nanas', e:'🍍', c:'#06D6A0' },
+            { h:'O', k:'Onta', e:'🐪', c:'#C9A96E' }, { h:'P', k:'Panda', e:'🐼', c:'#495057' },
+            { h:'Q', k:'Quran', e:'📖', c:'#065A60' }, { h:'R', k:'Rumah', e:'🏠', c:'#E76F51' },
+            { h:'S', k:'Singa', e:'🦁', c:'#D4A017' }, { h:'T', k:'Topi', e:'🎩', c:'#343A40' },
+            { h:'U', k:'Ubur-ubur', e:'🪼', c:'#9B5DE5' }, { h:'V', k:'Violin', e:'🎻', c:'#8B5E3C' },
+            { h:'W', k:'Wortel', e:'🥕', c:'#FF6B35' }, { h:'X', k:'Xilofon', e:'🎵', c:'#7B2CBF' },
+            { h:'Y', k:'Yak', e:'🐂', c:'#495057' }, { h:'Z', k:'Zebra', e:'🦓', c:'#212529' },
+        ];
+        const ANGKA = [
+            { n:1, k:'Satu' }, { n:2, k:'Dua' }, { n:3, k:'Tiga' }, { n:4, k:'Empat' },
+            { n:5, k:'Lima' }, { n:6, k:'Enam' }, { n:7, k:'Tujuh' },
+            { n:8, k:'Delapan' }, { n:9, k:'Sembilan' }, { n:10, k:'Sepuluh' },
+        ];
+        const WARNA = [
+            { nama:'Merah', hex:'#EF476F', light:'#FFF0F3', e:'🌹' },
+            { nama:'Biru', hex:'#118AB2', light:'#E8F4F8', e:'🌊' },
+            { nama:'Kuning', hex:'#FFD166', light:'#FFF9E6', e:'⭐' },
+            { nama:'Hijau', hex:'#06D6A0', light:'#E6FFF6', e:'🌿' },
+            { nama:'Oranye', hex:'#FF6B35', light:'#FFF0E8', e:'🍊' },
+            { nama:'Ungu', hex:'#7B2CBF', light:'#F3E8FF', e:'🍇' },
+            { nama:'Pink', hex:'#FF85A1', light:'#FFE8ED', e:'🌸' },
+            { nama:'Cokelat', hex:'#8B5E3C', light:'#F5EDE6', e:'🍫' },
+        ];
+        const BENTUK = [
+            { nama:'Lingkaran', type:'circle', c:'#EF476F' },
+            { nama:'Persegi', type:'rect', c:'#118AB2' },
+            { nama:'Segitiga', type:'tri', c:'#06D6A0' },
+            { nama:'Bintang', type:'star', c:'#FFD166' },
+            { nama:'Hati', type:'heart', c:'#FF85A1' },
+            { nama:'Berlian', type:'diamond', c:'#7B2CBF' },
+        ];
+        const ITEM_COLORS = ['#EF476F','#FF6B35','#FFD166','#06D6A0','#118AB2','#7B2CBF','#FF85A1','#E76F51'];
+
+        /* ============================================
+           SVG SHAPE RENDERER
+        ============================================ */
+        function ShapeSVG(type, color, size = 56) {
+            const s = size;
+            switch(type) {
+                case 'circle':
+                    return html`<svg width=${s} height=${s} viewBox="0 0 56 56"><circle cx="28" cy="28" r="26" fill=${color}/></svg>`;
+                case 'rect':
+                    return html`<svg width=${s} height=${s} viewBox="0 0 56 56"><rect x="3" y="3" width="50" height="50" rx="4" fill=${color}/></svg>`;
+                case 'tri':
+                    return html`<svg width=${s} height=${s} viewBox="0 0 56 56"><polygon points="28,3 53,53 3,53" fill=${color}/></svg>`;
+                case 'star':
+                    return html`<svg width=${s} height=${s} viewBox="0 0 56 56"><polygon points="28,2 35,20 54,20 39,32 44,52 28,41 12,52 17,32 2,20 21,20" fill=${color}/></svg>`;
+                case 'heart':
+                    return html`<svg width=${s} height=${s} viewBox="0 0 56 56"><path d="M28,50 C8,34 1,22 9,12 C15,4 23,7 28,15 C33,7 41,4 47,12 C55,22 48,34 28,50Z" fill=${color}/></svg>`;
+                case 'diamond':
+                    return html`<svg width=${s} height=${s} viewBox="0 0 56 56"><polygon points="28,2 52,28 28,54 4,28" fill=${color}/></svg>`;
+                default: return null;
+            }
+        }
+
+        /* ============================================
+           CONFETTI COMPONENT
+        ============================================ */
+        function Confetti({ active }) {
+            const particles = useMemo(() =>
+                Array.from({ length: 24 }, (_, i) => ({
+                    id: i,
+                    x: (Math.random() - 0.5) * 280,
+                    y: -(Math.random() * 220 + 40),
+                    r: Math.random() * 720 - 360,
+                    color: ITEM_COLORS[i % ITEM_COLORS.length],
+                    sz: Math.random() * 8 + 5,
+                    round: Math.random() > 0.5,
+                })), []);
+            if (!active) return null;
+            return html`<div style=${{ position:'absolute', inset:0, pointerEvents:'none', overflow:'hidden' }}>
+                <${AnimatePresence}>
+                    ${particles.map(p => html`
+                        <${motion.div} key=${p.id}
+                            initial=${{ x:0, y:0, rotate:0, opacity:1, scale:0 }}
+                            animate=${{ x:p.x, y:p.y, rotate:p.r, opacity:0, scale:1 }}
+                            transition=${{ duration:0.9, ease:'easeOut' }}
+                            style=${{ position:'absolute', left:'50%', top:'50%', width:p.sz+'px', height:p.sz+'px', background:p.color, borderRadius: p.round ? '50%' : '2px' }}
+                        />
+                    `)}
+                <//>
+            </div>`;
+        }
+
+        /* ============================================
+           BACK BUTTON
+        ============================================ */
+        function BackBtn({ onBack }) {
+            return html`<${motion.button}
+                whileHover=${{ scale: 1.08 }}
+                whileTap=${{ scale: 0.92 }}
+                onClick=${() => { sfxClick(); onBack(); }}
+                className="card-tap"
+                aria-label="Kembali"
+                style=${{ display:'flex', alignItems:'center', gap:'8px', background:'rgba(255,255,255,0.85)', backdropFilter:'blur(8px)', border:'none', borderRadius:'14px', padding:'10px 18px', fontSize:'16px', fontWeight:'600', color:'var(--fg)', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', cursor:'pointer' }}
+            >
+                <i className="fas fa-arrow-left" style=${{ color:'var(--accent)' }}></i> Kembali
+            <//>`;
+        }
+
+        /* ============================================
+           HOME SCREEN
+        ============================================ */
+        function HomeScreen({ onNav }) {
+            const title = 'Dunia Belajar';
+            const cards = [
+                { id:'huruf', icon:'fa-font', label:'Belajar Huruf', desc:'A sampai Z', bg:'linear-gradient(135deg,#FF6B35,#FF8F5E)', iconColor:'#FFF' },
+                { id:'angka', icon:'fa-hashtag', label:'Belajar Angka', desc:'1 sampai 10', bg:'linear-gradient(135deg,#118AB2,#17A2C8)', iconColor:'#FFF' },
+                { id:'warna', icon:'fa-palette', label:'Belajar Warna', desc:'8 warna menarik', bg:'linear-gradient(135deg,#06D6A0,#2EEAAE)', iconColor:'#FFF' },
+                { id:'bentuk', icon:'fa-shapes', label:'Cocokkan Bentuk', desc:'Game seru', bg:'linear-gradient(135deg,#EF476F,#F47295)', iconColor:'#FFF' },
+            ];
+            return html`<div style=${{ minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'clamp(20px,4vw,40px) 16px 40px' }}>
+                <!-- Judul animasi -->
+                <div style=${{ textAlign:'center', marginBottom:'clamp(24px,5vw,48px)', marginTop:'clamp(10px,3vw,30px)' }}>
+                    <div style=${{ display:'flex', justifyContent:'center', flexWrap:'wrap', gap:'2px' }}>
+                        ${title.split('').map((ch, i) => html`
+                            <${motion.span} key=${i}
+                                initial=${{ opacity:0, y:-30, rotate:-10 }}
+                                animate=${{ opacity:1, y:0, rotate:0 }}
+                                transition=${{ delay:0.08*i, type:'spring', stiffness:260, damping:18 }}
+                                style=${{ display:'inline-block', fontSize:'clamp(36px,9vw,64px)', fontWeight:700, color: i < 5 ? 'var(--accent)' : 'var(--blue)', textShadow:'2px 3px 0 rgba(0,0,0,0.06)' }}
+                            >${ch === ' ' ? '\u00A0' : ch}<//>
+                        `)}
+                    </div>
+                    <${motion.p}
+                        initial=${{ opacity:0, y:10 }}
+                        animate=${{ opacity:1, y:0 }}
+                        transition=${{ delay:0.7, duration:0.5 }}
+                        style=${{ fontSize:'clamp(14px,3.5vw,20px)', color:'var(--muted)', marginTop:'8px', fontWeight:400 }}
+                    >Ayo belajar sambil bermain!<//>
+                </div>
+
+                <!-- Grid kartu menu -->
+                <div style=${{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:'clamp(14px,3vw,24px)', maxWidth:'520px', width:'100%' }}>
+                    ${cards.map((card, i) => html`
+                        <${motion.div} key=${card.id}
+                            initial=${{ opacity:0, y:40, scale:0.9 }}
+                            animate=${{ opacity:1, y:0, scale:1 }}
+                            transition=${{ delay:0.3 + i*0.12, type:'spring', stiffness:200, damping:18 }}
+                            whileHover=${{ y:-6, scale:1.04 }}
+                            whileTap=${{ scale:0.95 }}
+                            onClick=${() => { sfxClick(); onNav(card.id); }}
+                            className="card-tap"
+                            role="button"
+                            tabIndex="0"
+                            aria-label=${card.label}
+                            onKeyDown=${(e) => { if(e.key==='Enter'){ sfxClick(); onNav(card.id); }}}
+                            style=${{ background:card.bg, borderRadius:'20px', padding:'clamp(20px,4vw,32px) clamp(16px,3vw,24px)', color:card.iconColor, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:'12px', minHeight:'clamp(130px,28vw,180px)', boxShadow:'0 6px 24px rgba(0,0,0,0.12)', cursor:'pointer', position:'relative', overflow:'hidden' }}
+                        >
+                            <!-- Dekorasi lingkaran -->
+                            <div style=${{ position:'absolute', top:'-20px', right:'-20px', width:'80px', height:'80px', borderRadius:'50%', background:'rgba(255,255,255,0.12)' }}></div>
+                            <div style=${{ position:'absolute', bottom:'-15px', left:'-15px', width:'60px', height:'60px', borderRadius:'50%', background:'rgba(255,255,255,0.08)' }}></div>
+                            <i className=${'fas ' + card.icon} style=${{ fontSize:'clamp(32px,7vw,48px)', position:'relative', zIndex:1 }}></i>
+                            <div style=${{ fontSize:'clamp(14px,3vw,18px)', fontWeight:600, textAlign:'center', position:'relative', zIndex:1, lineHeight:1.3 }}>${card.label}</div>
+                            <div style=${{ fontSize:'clamp(11px,2.5vw,14px)', opacity:0.8, fontWeight:400, position:'relative', zIndex:1 }}>${card.desc}</div>
+                        <//>
+                    `)}
+                </div>
+
+                <!-- Footer -->
+                <${motion.div} initial=${{ opacity:0 }} animate=${{ opacity:1 }} transition=${{ delay:1.2 }}
+                    style=${{ marginTop:'auto', paddingTop:'40px', textAlign:'center', fontSize:'13px', color:'var(--muted)', opacity:0.7 }}
+                >
+                    Dibuat dengan <i className="fas fa-heart" style=${{ color:'var(--pink)', fontSize:'11px' }}></i> untuk anak-anak Indonesia
+                <//>
+            </div>`;
+        }
+
+        /* ============================================
+           HURUF SCREEN
+        ============================================ */
+        function HurufScreen({ onBack }) {
+            const [sel, setSel] = useState(null);
+            return html`<div style=${{ minHeight:'100vh', padding:'16px', maxWidth:'700px', margin:'0 auto' }}>
+                <div style=${{ display:'flex', alignItems:'center', gap:'12px', marginBottom:'20px' }}>
+                    <${BackBtn} onBack=${onBack} />
+                    <h1 style=${{ fontSize:'clamp(20px,5vw,28px)', fontWeight:700, color:'var(--accent)' }}>Belajar Huruf</h1>
+                </div>
+
+                <!-- Detail huruf terpilih -->
+                <${AnimatePresence} mode="wait">
+                    ${sel ? html`
+                        <${motion.div} key=${sel.h}
+                            initial=${{ opacity:0, scale:0.7, y:20 }}
+                            animate=${{ opacity:1, scale:1, y:0 }}
+                            exit=${{ opacity:0, scale:0.7, y:-20 }}
+                            transition=${{ type:'spring', stiffness:280, damping:22 }}
+                            style=${{ background:'var(--card)', borderRadius:'24px', padding:'clamp(20px,5vw,36px)', marginBottom:'24px', textAlign:'center', boxShadow:'0 4px 20px rgba(0,0,0,0.06)', border:'2px solid ' + sel.c + '30', position:'relative', overflow:'hidden' }}
+                        >
+                            <div style=${{ position:'absolute', top:'-30px', right:'-30px', width:'120px', height:'120px', borderRadius:'50%', background:sel.c + '12' }}></div>
+                            <${motion.div}
+                                initial=${{ scale:0 }}
+                                animate=${{ scale:1 }}
+                                transition=${{ type:'spring', stiffness:300, damping:15, delay:0.1 }}
+                                style=${{ fontSize:'clamp(64px,18vw,100px)', fontWeight:700, color:sel.c, lineHeight:1.1 }}
+                            >${sel.h}<//>
+                            <${motion.div}
+                                initial=${{ opacity:0, y:10 }}
+                                animate=${{ opacity:1, y:0 }}
+                                transition=${{ delay:0.2 }}
+                                style=${{ fontSize:'clamp(24px,6vw,40px)', margin:'8px 0 4px', fontWeight:500 }}
+                            >
+                                <span style=${{ color:sel.c, fontWeight:700 }}>${sel.h}</span><span style=${{ color:'var(--fg)' }}>${sel.k.slice(1)}</span>
+                            <//>
+                            <${motion.div}
+                                initial=${{ scale:0 }}
+                                animate=${{ scale:1 }}
+                                transition=${{ type:'spring', stiffness:200, damping:15, delay:0.3 }}
+                                style=${{ fontSize:'clamp(48px,14vw,80px)', lineHeight:1.2, marginTop:'8px' }}
+                            >${sel.e}<//>
+                            <${motion.p}
+                                initial=${{ opacity:0 }}
+                                animate=${{ opacity:0.5 }}
+                                transition=${{ delay:0.5 }}
+                                style=${{ fontSize:'13px', color:'var(--muted)', marginTop:'8px' }}
+                            >Tap huruf lainnya!<//>
+                        <//>
+                    ` : html`
+                        <${motion.div} key="empty"
+                            initial=${{ opacity:0 }} animate=${{ opacity:1 }} exit=${{ opacity:0 }}
+                            style=${{ background:'var(--card)', borderRadius:'24px', padding:'40px 20px', marginBottom:'24px', textAlign:'center', boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}
+                        >
+                            <div style=${{ fontSize:'48px', marginBottom:'8px' }}>👈</div>
+                            <p style=${{ color:'var(--muted)', fontSize:'16px', fontWeight:400 }}>Pilih salah satu huruf di bawah ini</p>
+                        <//>
+                    `}
+                <//>
+
+                <!-- Grid huruf -->
+                <div style=${{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(62px, 1fr))', gap:'10px' }}>
+                    ${HURUF.map((item, i) => html`
+                        <${motion.div} key=${item.h}
+                            initial=${{ opacity:0, y:20 }}
+                            animate=${{ opacity:1, y:0 }}
+                            transition=${{ delay:Math.min(i*0.03, 0.6), type:'spring', stiffness:220, damping:20 }}
+                            whileHover=${{ scale:1.1, rotate:-3 }}
+                            whileTap=${{ scale:0.9 }}
+                            onClick=${() => { sfxPop(); setSel(item); }}
+                            className="card-tap"
+                            role="button"
+                            tabIndex="0"
+                            aria-label=${'Huruf ' + item.h}
+                            onKeyDown=${(e) => { if(e.key==='Enter'){ sfxPop(); setSel(item); }}}
+                            style=${{
+                                background: sel && sel.h === item.h ? item.c : 'var(--card)',
+                                color: sel && sel.h === item.h ? '#FFF' : item.c,
+                                borderRadius:'14px',
+                                padding:'14px 4px',
+                                textAlign:'center',
+                                fontSize:'clamp(22px,5vw,30px)',
+                                fontWeight:700,
+                                boxShadow: sel && sel.h === item.h ? '0 4px 16px ' + item.c + '50' : '0 2px 8px rgba(0,0,0,0.05)',
+                                border: sel && sel.h === item.h ? 'none' : '2px solid ' + item.c + '25',
+                                cursor:'pointer',
+                                transition:'border-color 0.2s, box-shadow 0.2s',
+                            }}
+                        >${item.h}<//>
+                    `)}
+                </div>
+            </div>`;
+        }
+
+        /* ============================================
+           ANGKA SCREEN
+        ============================================ */
+        function AngkaScreen({ onBack }) {
+            const [sel, setSel] = useState(null);
+            return html`<div style=${{ minHeight:'100vh', padding:'16px', maxWidth:'700px', margin:'0 auto' }}>
+                <div style=${{ display:'flex', alignItems:'center', gap:'12px', marginBottom:'20px' }}>
+                    <${BackBtn} onBack=${onBack} />
+                    <h1 style=${{ fontSize:'clamp(20px,5vw,28px)', fontWeight:700, color:'var(--blue)' }}>Belajar Angka</h1>
+                </div>
+
+                <!-- Detail angka -->
+                <${AnimatePresence} mode="wait">
+                    ${sel ? html`
+                        <${motion.div} key=${sel.n}
+                            initial=${{ opacity:0, scale:0.7 }}
+                            animate=${{ opacity:1, scale:1 }}
+                            exit=${{ opacity:0, scale:0.7 }}
+                            transition=${{ type:'spring', stiffness:260, damping:20 }}
+                            style=${{ background:'var(--card)', borderRadius:'24px', padding:'clamp(20px,5vw,36px)', marginBottom:'24px', textAlign:'center', boxShadow:'0 4px 20px rgba(0,0,0,0.06)', position:'relative', overflow:'hidden' }}
+                        >
+                            <div style=${{ position:'absolute', bottom:'-25px', left:'-25px', width:'100px', height:'100px', borderRadius:'50%', background:'var(--blue)', opacity:0.06 }}></div>
+                            <${motion.div}
+                                initial=${{ scale:0, rotate:-15 }}
+                                animate=${{ scale:1, rotate:0 }}
+                                transition=${{ type:'spring', stiffness:300, damping:14, delay:0.05 }}
+                                style=${{ fontSize:'clamp(56px,16vw,90px)', fontWeight:700, color:'var(--blue)', lineHeight:1 }}
+                            >${sel.n}<//>
+                            <${motion.div}
+                                initial=${{ opacity:0, y:8 }}
+                                animate=${{ opacity:1, y:0 }}
+                                transition=${{ delay:0.15 }}
+                                style=${{ fontSize:'clamp(20px,5vw,28px)', fontWeight:500, color:'var(--fg)', marginBottom:'16px' }}
+                            >${sel.k}<//>
+
+                            <!-- Item hitungan -->
+                            <div style=${{ display:'flex', flexWrap:'wrap', justifyContent:'center', gap:'10px', minHeight:'60px' }}>
+                                ${Array.from({ length: sel.n }, (_, i) => html`
+                                    <${motion.div} key=${i}
+                                        initial=${{ opacity:0, scale:0, y:20 }}
+                                        animate=${{ opacity:1, scale:1, y:0 }}
+                                        transition=${{ delay:0.2 + i*0.12, type:'spring', stiffness:350, damping:14 }}
+                                        style=${{
+                                            width:'clamp(36px,8vw,48px)', height:'clamp(36px,8vw,48px)',
+                                            borderRadius:'50%', background: ITEM_COLORS[i % ITEM_COLORS.length],
+                                            boxShadow:'0 3px 10px rgba(0,0,0,0.12)',
+                                            display:'flex', alignItems:'center', justifyContent:'center',
+                                            color:'#FFF', fontWeight:700, fontSize:'clamp(14px,3vw,18px)',
+                                        }}
+                                    >${i + 1}<//>
+                                `)}
+                            </div>
+                        <//>
+                    ` : html`
+                        <${motion.div} key="empty"
+                            initial=${{ opacity:0 }} animate=${{ opacity:1 }} exit=${{ opacity:0 }}
+                            style=${{ background:'var(--card)', borderRadius:'24px', padding:'40px 20px', marginBottom:'24px', textAlign:'center', boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}
+                        >
+                            <div style=${{ fontSize:'48px', marginBottom:'8px' }}>🔢</div>
+                            <p style=${{ color:'var(--muted)', fontSize:'16px' }}>Pilih salah satu angka di bawah ini</p>
+                        <//>
+                    `}
+                <//>
+
+                <!-- Baris angka -->
+                <div style=${{ display:'flex', flexWrap:'wrap', gap:'10px', justifyContent:'center' }}>
+                    ${ANGKA.map((item, i) => html`
+                        <${motion.div} key=${item.n}
+                            initial=${{ opacity:0, y:20 }}
+                            animate=${{ opacity:1, y:0 }}
+                            transition=${{ delay:Math.min(i*0.05, 0.5), type:'spring', stiffness:220, damping:20 }}
+                            whileHover=${{ scale:1.08, y:-4 }}
+                            whileTap=${{ scale:0.9 }}
+                            onClick=${() => { sfxPop(); setSel(item); }}
+                            className="card-tap"
+                            role="button"
+                            tabIndex="0"
+                            aria-label=${'Angka ' + item.n}
+                            onKeyDown=${(e) => { if(e.key==='Enter'){ sfxPop(); setSel(item); }}}
+                            style=${{
+                                background: sel && sel.n === item.n ? 'var(--blue)' : 'var(--card)',
+                                color: sel && sel.n === item.n ? '#FFF' : 'var(--blue)',
+                                borderRadius:'16px',
+                                width:'clamp(56px,14vw,72px)', height:'clamp(56px,14vw,72px)',
+                                display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center',
+                                fontSize:'clamp(22px,5vw,30px)', fontWeight:700,
+                                boxShadow: sel && sel.n === item.n ? '0 4px 16px rgba(17,138,178,0.3)' : '0 2px 8px rgba(0,0,0,0.05)',
+                                border: sel && sel.n === item.n ? 'none' : '2px solid rgba(17,138,178,0.15)',
+                                cursor:'pointer',
+                            }}
+                            >
+                            <span>${item.n}</span>
+                            <span style=${{ fontSize:'clamp(9px,2vw,11px)', fontWeight:400, opacity:0.8, marginTop:'-2px' }}>${item.k}</span>
+                        <//>
+                    `)}
+                </div>
+            </div>`;
+        }
+
+        /* ============================================
+           WARNA SCREEN
+        ============================================ */
+        function WarnaScreen({ onBack }) {
+            const [sel, setSel] = useState(null);
+            return html`<${motion.div}
+                animate=${{ backgroundColor: sel ? sel.light : 'rgba(255,248,240,0)' }}
+                transition=${{ duration:0.5 }}
+                style=${{ minHeight:'100vh', padding:'16px', maxWidth:'700px', margin:'0 auto' }}
+            >
+                <div style=${{ display:'flex', alignItems:'center', gap:'12px', marginBottom:'20px' }}>
+                    <${BackBtn} onBack=${onBack} />
+                    <h1 style=${{ fontSize:'clamp(20px,5vw,28px)', fontWeight:700, color:'var(--green)' }}>Belajar Warna</h1>
+                </div>
+
+                <!-- Detail warna -->
+                <${AnimatePresence} mode="wait">
+                    ${sel ? html`
+                        <${motion.div} key=${sel.nama}
+                            initial=${{ opacity:0, scale:0.7 }}
+                            animate=${{ opacity:1, scale:1 }}
+                            exit=${{ opacity:0, scale:0.7 }}
+                            transition=${{ type:'spring', stiffness:260, damping:20 }}
+                            style=${{ background:'var(--card)', borderRadius:'24px', padding:'clamp(24px,5vw,40px)', marginBottom:'24px', textAlign:'center', boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}
+                        >
+                            <${motion.div}
+                                initial=${{ scale:0 }}
+                                animate=${{ scale:[0,1.15,1] }}
+                                transition=${{ type:'spring', stiffness:200, damping:12, delay:0.05 }}
+                                style=${{ width:'clamp(80px,22vw,120px)', height:'clamp(80px,22vw,120px)', borderRadius:'50%', background:sel.hex, margin:'0 auto 16px', boxShadow:'0 6px 24px ' + sel.hex + '50' }}
+                            ><//>
+                            <${motion.div}
+                                initial=${{ opacity:0, y:10 }}
+                                animate=${{ opacity:1, y:0 }}
+                                transition=${{ delay:0.2 }}
+                                style=${{ fontSize:'clamp(28px,7vw,42px)', fontWeight:700, color:sel.hex }}
+                            >${sel.nama}<//>
+                            <${motion.div}
+                                initial=${{ opacity:0 }}
+                                animate=${{ opacity:1 }}
+                                transition=${{ delay:0.3 }}
+                                style=${{ fontSize:'clamp(36px,10vw,56px)', marginTop:'8px' }}
+                            >${sel.e}<//>
+                        <//>
+                    ` : html`
+                        <${motion.div} key="empty"
+                            initial=${{ opacity:0 }} animate=${{ opacity:1 }} exit=${{ opacity:0 }}
+                            style=${{ background:'var(--card)', borderRadius:'24px', padding:'40px 20px', marginBottom:'24px', textAlign:'center', boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}
+                        >
+                            <div style=${{ fontSize:'48px', marginBottom:'8px' }}>🎨</div>
+                            <p style=${{ color:'var(--muted)', fontSize:'16px' }}>Pilih salah satu warna di bawah ini</p>
+                        <//>
+                    `}
+                <//>
+
+                <!-- Grid warna -->
+                <div style=${{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(100px, 1fr))', gap:'14px' }}>
+                    ${WARNA.map((item, i) => html`
+                        <${motion.div} key=${item.nama}
+                            initial=${{ opacity:0, y:20 }}
+                            animate=${{ opacity: sel ? (sel.nama === item.nama ? 1 : 0.45) : 1, y:0 }}
+                            transition=${{ delay:Math.min(i*0.05, 0.4), type:'spring', stiffness:200, damping:20 }}
+                            whileHover=${{ scale:1.08 }}
+                            whileTap=${{ scale:0.92 }}
+                            onClick=${() => { sfxPop(); setSel(item); }}
+                            className="card-tap"
+                            role="button"
+                            tabIndex="0"
+                            aria-label=${'Warna ' + item.nama}
+                            onKeyDown=${(e) => { if(e.key==='Enter'){ sfxPop(); setSel(item); }}}
+                            style=${{ textAlign:'center', cursor:'pointer' }}
+                        >
+                            <div style=${{
+                                width:'clamp(60px,16vw,80px)', height:'clamp(60px,16vw,80px)',
+                                borderRadius:'50%', background:item.hex, margin:'0 auto 8px',
+                                boxShadow: sel && sel.nama === item.nama ? '0 6px 20px ' + item.hex + '50' : '0 3px 12px rgba(0,0,0,0.1)',
+                                border: sel && sel.nama === item.nama ? '4px solid var(--fg)' : '4px solid transparent',
+                                transition:'border 0.2s',
+                            }}></div>
+                            <div style=${{ fontSize:'clamp(12px,2.8vw,15px)', fontWeight:600, color:'var(--fg)' }}>${item.nama}</div>
+                        <//>
+                    `)}
+                </div>
+            <//>`;
+        }
+
+        /* ============================================
+           BENTUK GAME
+        ============================================ */
+        function BentukGame({ onBack }) {
+            const [phase, setPhase] = useState('start'); // start | play | result
+            const [rounds, setRounds] = useState([]);
+            const [ri, setRi] = useState(0); // round index
+            const [score, setScore] = useState(0);
+            const [picked, setPicked] = useState(null); // null | true | false
+            const [confetti, setConfetti] = useState(false);
+
+            const startGame = useCallback(() => {
+                // Generate 5 rounds
+                const shuffled = [...BENTUK].sort(() => Math.random() - 0.5).slice(0, 5);
+                const r = shuffled.map(target => {
+                    const others = BENTUK.filter(b => b.nama !== target.nama).sort(() => Math.random() - 0.5).slice(0, 2);
+                    const opts = [target, ...others].sort(() => Math.random() - 0.5);
+                    return { target, opts };
+                });
+                setRounds(r);
+                setRi(0);
+                setScore(0);
+                setPicked(null);
+                setPhase('play');
+            }, []);
+
+            const handlePick = useCallback((opt) => {
+                if (picked !== null) return;
+                const round = rounds[ri];
+                const correct = opt.nama === round.target.nama;
+                setPicked(correct);
+                if (correct) {
+                    sfxCorrect();
+                    setScore(s => s + 1);
+                    setConfetti(true);
+                    setTimeout(() => setConfetti(false), 1000);
+                } else {
+                    sfxWrong();
+                }
+                setTimeout(() => {
+                    if (ri + 1 >= rounds.length) {
+                        setPhase('result');
+                    } else {
+                        setRi(i => i + 1);
+                        setPicked(null);
+                    }
+                }, correct ? 1200 : 800);
+            }, [picked, rounds, ri]);
+
+            // Tampilkan layar mulai
+            if (phase === 'start') {
+                return html`<div style=${{ minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'20px', textAlign:'center' }}>
+                    <${BackBtn} onBack=${onBack} />
+                    <${motion.div} initial=${{ scale:0 }} animate=${{ scale:1 }} transition=${{ type:'spring', stiffness:200, damping:14, delay:0.2 }}
+                        style=${{ display:'flex', gap:'16px', marginBottom:'32px', marginTop:'40px', flexWrap:'wrap', justifyContent:'center' }}
+                    >
+                        ${BENTUK.map((b, i) => html`
+                            <${motion.div} key=${b.nama}
+                                animate=${{ y:[0,-8,0] }}
+                                transition=${{ duration:1.5, repeat:Infinity, delay:i*0.2, ease:'easeInOut' }}
+                            >${ShapeSVG(b.type, b.c, 48)}<//>
+                        `)}
+                    <//>
+                    <${motion.h1} initial=${{ opacity:0, y:20 }} animate=${{ opacity:1, y:0 }} transition=${{ delay:0.5 }}
+                        style=${{ fontSize:'clamp(24px,6vw,36px)', fontWeight:700, color:'var(--pink)', marginBottom:'12px' }}
+                    >Cocokkan Bentuk<//>
+                    <${motion.p} initial=${{ opacity:0 }} animate=${{ opacity:1 }} transition=${{ delay:0.7 }}
+                        style=${{ color:'var(--muted)', fontSize:'16px', marginBottom:'32px', maxWidth:'320px' }}
+                    >Temukan bentuk yang sesuai dengan nama yang ditampilkan. Ada 5 soal menantang!<//>
+                    <${motion.button}
+                        initial=${{ opacity:0, y:20 }} animate=${{ opacity:1, y:0 }} transition=${{ delay:0.9 }}
+                        whileHover=${{ scale:1.06 }} whileTap=${{ scale:0.94 }}
+                        onClick=${() => { sfxClick(); startGame(); }}
+                        className="card-tap"
+                        style=${{ background:'linear-gradient(135deg,#EF476F,#F47295)', color:'#FFF', border:'none', borderRadius:'18px', padding:'16px 48px', fontSize:'20px', fontWeight:600, boxShadow:'0 6px 20px rgba(239,71,111,0.3)', cursor:'pointer' }}
+                    >Mulai Bermain<//>
+                </div>`;
+            }
+
+            // Tampilkan hasil
+            if (phase === 'result') {
+                const perfect = score === 5;
+                return html`<div style=${{ minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'20px', textAlign:'center', position:'relative' }}>
+                    <${Confetti} active=${perfect} />
+                    <${motion.div} initial=${{ scale:0 }} animate=${{ scale:1 }} transition=${{ type:'spring', stiffness:180, damping:14 }}
+                        style=${{ fontSize:'clamp(48px,14vw,72px)', marginBottom:'8px' }}
+                    >${perfect ? '🏆' : score >= 3 ? '👍' : '💪'}<//>
+                    <${motion.h2} initial=${{ opacity:0, y:20 }} animate=${{ opacity:1, y:0 }} transition=${{ delay:0.3 }}
+                        style=${{ fontSize:'clamp(24px,6vw,36px)', fontWeight:700, color: perfect ? 'var(--yellow)' : 'var(--fg)', marginBottom:'8px' }}
+                    >${perfect ? 'Luar Biasa!' : score >= 3 ? 'Bagus Sekali!' : 'Terus Berlatih!'}<//>
+                    <${motion.div} initial=${{ opacity:0 }} animate=${{ opacity:1 }} transition=${{ delay:0.5 }}
+                        style=${{ display:'flex', gap:'8px', justifyContent:'center', marginBottom:'8px' }}
+                    >
+                        ${Array.from({ length:5 }, (_, i) => html`
+                            <${motion.div} key=${i}
+                                initial=${{ scale:0, rotate:-180 }}
+                                animate=${{ scale:1, rotate:0 }}
+                                transition=${{ delay:0.5 + i*0.15, type:'spring', stiffness:200, damping:12 }}
+                                style=${{ fontSize:'28px' }}
+                            >${i < score ? '⭐' : '☆'}<//>
+                        `)}
+                    <//>
+                    <${motion.p} initial=${{ opacity:0 }} animate=${{ opacity:1 }} transition=${{ delay:1.2 }}
+                        style=${{ color:'var(--muted)', fontSize:'18px', marginBottom:'32px' }}
+                    >Skor: ${score} dari 5<//>
+                    <div style=${{ display:'flex', gap:'12px', flexWrap:'wrap', justifyContent:'center' }}>
+                        <${motion.button} initial=${{ opacity:0, y:20 }} animate=${{ opacity:1, y:0 }} transition=${{ delay:1.4 }}
+                            whileHover=${{ scale:1.06 }} whileTap=${{ scale:0.94 }}
+                            onClick=${() => { sfxClick(); startGame(); }}
+                            className="card-tap"
+                            style=${{ background:'linear-gradient(135deg,#EF476F,#F47295)', color:'#FFF', border:'none', borderRadius:'16px', padding:'14px 36px', fontSize:'18px', fontWeight:600, boxShadow:'0 4px 16px rgba(239,71,111,0.25)', cursor:'pointer' }}
+                        >Main Lagi<//>
+                        <${motion.button} initial=${{ opacity:0, y:20 }} animate=${{ opacity:1, y:0 }} transition=${{ delay:1.5 }}
+                            whileHover=${{ scale:1.06 }} whileTap=${{ scale:0.94 }}
+                            onClick=${() => { sfxClick(); onBack(); }}
+                            className="card-tap"
+                            style=${{ background:'var(--card)', color:'var(--fg)', border:'2px solid var(--border)', borderRadius:'16px', padding:'14px 36px', fontSize:'18px', fontWeight:600, cursor:'pointer' }}
+                        >Kembali<//>
+                    </div>
+                </div>`;
+            }
+
+            // Tampilkan soal
+            const round = rounds[ri];
+            if (!round) return null;
+            return html`<div style=${{ minHeight:'100vh', padding:'16px', maxWidth:'600px', margin:'0 auto', position:'relative' }}>
+                <${Confetti} active=${confetti} />
+
+                <!-- Header -->
+                <div style=${{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'20px' }}>
+                    <${BackBtn} onBack=${onBack} />
+                    <div style=${{ display:'flex', gap:'4px' }}>
+                        ${Array.from({ length:5 }, (_, i) => html`
+                            <div key=${i} style=${{
+                                width:'12px', height:'12px', borderRadius:'50%',
+                                background: i < ri ? 'var(--green)' : i === ri ? 'var(--yellow)' : 'var(--border)',
+                                transition:'background 0.3s',
+                            }}></div>
+                        `)}
+                    </div>
+                </div>
+
+                <!-- Soal -->
+                <${AnimatePresence} mode="wait">
+                    <${motion.div} key=${ri}
+                        initial=${{ opacity:0, x:60 }}
+                        animate=${{ opacity:1, x:0 }}
+                        exit=${{ opacity:0, x:-60 }}
+                        transition=${{ type:'spring', stiffness:220, damping:22 }}
+                    >
+                        <div style=${{ background:'var(--card)', borderRadius:'24px', padding:'clamp(24px,5vw,40px)', marginBottom:'24px', textAlign:'center', boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}>
+                            <p style=${{ fontSize:'clamp(14px,3vw,16px)', color:'var(--muted)', marginBottom:'12px', fontWeight:400 }}>Temukan bentuk:</p>
+                            <${motion.div}
+                                initial=${{ scale:0 }}
+                                animate=${{ scale:1 }}
+                                transition=${{ type:'spring', stiffness:200, damping:14 }}
+                                style=${{ fontSize:'clamp(24px,6vw,36px)', fontWeight:700, color: round.target.c, marginBottom:'16px' }}
+                            >${round.target.nama}<//>
+                            ${ShapeSVG(round.target.type, round.target.c + '30', 80)}
+                        </div>
+
+                        <!-- Opsi jawaban -->
+                        <div style=${{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'14px' }}>
+                            ${round.opts.map((opt, oi) => {
+                                const isCorrect = opt.nama === round.target.nama;
+                                const showResult = picked !== null;
+                                const borderColor = showResult
+                                    ? (isCorrect ? 'var(--green)' : (picked === false && oi === round.opts.findIndex(o => o.nama === round.target.nama) ? 'var(--green)' : 'transparent'))
+                                    : 'var(--border)';
+                                const bgColor = showResult && !isCorrect && picked === false ? 'rgba(239,71,111,0.08)' : 'var(--card)';
+                                return html`
+                                    <${motion.div} key=${opt.nama + '-' + ri}
+                                        initial=${{ opacity:0, y:30 }}
+                                        animate=${{ opacity:1, y:0, scale: showResult && !isCorrect && picked === false ? [1,1,0.95] : 1 }}
+                                        transition=${{ delay:0.15 + oi*0.08, type:'spring', stiffness:200, damping:18 }}
+                                        whileHover=${picked === null ? { scale:1.06, y:-4 } : {}}
+                                        whileTap=${picked === null ? { scale:0.93 } : {}}
+                                        onClick=${() => handlePick(opt)}
+                                        className="card-tap"
+                                        role="button"
+                                        tabIndex="0"
+                                        aria-label=${opt.nama}
+                                        onKeyDown=${(e) => { if(e.key==='Enter') handlePick(opt); }}
+                                        style=${{
+                                            background: bgColor,
+                                            borderRadius:'20px', padding:'clamp(16px,3vw,24px) 8px',
+                                            textAlign:'center', cursor: picked === null ? 'pointer' : 'default',
+                                            boxShadow:'0 3px 12px rgba(0,0,0,0.05)',
+                                            border: '3px solid ' + borderColor,
+                                            transition:'border-color 0.2s, background 0.2s',
+                                        }}
+                                    >
+                                        <div style=${{ display:'flex', justifyContent:'center', marginBottom:'8px' }}>${ShapeSVG(opt.type, opt.c, 52)}</div>
+                                        <div style=${{ fontSize:'clamp(11px,2.5vw,14px)', fontWeight:600, color:'var(--fg)' }}>${opt.nama}</div>
+                                        ${showResult && isCorrect ? html`
+                                            <${motion.div} initial=${{ scale:0 }} animate=${{ scale:1 }} style=${{ fontSize:'20px', marginTop:'4px' }}>✓<//>
+                                        ` : null}
+                                    <//>
+                                `;
+                            })}
+                        </div>
+                    <//>
+                <//>
+
+                <!-- Skor -->
+                <div style=${{ textAlign:'center', marginTop:'24px', fontSize:'14px', color:'var(--muted)' }}>
+                    Skor: <span style=${{ fontWeight:700, color:'var(--green)' }}>${score}</span> / ${ri + 1}
+                </div>
+            </div>`;
+        }
+
+        /* ============================================
+           APP (ROUTING)
+        ============================================ */
+        function App() {
+            const [page, setPage] = useState('home');
+
+            // Efek suara awal (perlu interaksi user untuk audio)
+            useEffect(() => {
+                const unlock = () => {
+                    try { getAudio(); } catch(_) {}
+                    document.removeEventListener('click', unlock);
+                    document.removeEventListener('touchstart', unlock);
+                };
+                document.addEventListener('click', unlock);
+                document.addEventListener('touchstart', unlock);
+                return () => {
+                    document.removeEventListener('click', unlock);
+                    document.removeEventListener('touchstart', unlock);
+                };
+            }, []);
+
+            const pageVariants = {
+                home: { initial:{ opacity:0, scale:0.96 }, animate:{ opacity:1, scale:1 }, exit:{ opacity:0, scale:0.96 } },
+                huruf: { initial:{ opacity:0, x:80 }, animate:{ opacity:1, x:0 }, exit:{ opacity:0, x:-80 } },
+                angka: { initial:{ opacity:0, x:80 }, animate:{ opacity:1, x:0 }, exit:{ opacity:0, x:-80 } },
+                warna: { initial:{ opacity:0, x:80 }, animate:{ opacity:1, x:0 }, exit:{ opacity:0, x:-80 } },
+                bentuk: { initial:{ opacity:0, x:80 }, animate:{ opacity:1, x:0 }, exit:{ opacity:0, x:-80 } },
+            };
+
+            const v = pageVariants[page] || pageVariants.home;
+
+            return html`<${AnimatePresence} mode="wait">
+                ${page === 'home' && html`
+                    <${motion.div} key="home" initial=${v.initial} animate=${v.animate} exit=${v.exit} transition=${{ duration:0.35, ease:'easeInOut' }}>
+                        <${HomeScreen} onNav=${setPage} />
+                    <//>
+                `}
+                ${page === 'huruf' && html`
+                    <${motion.div} key="huruf" initial=${v.initial} animate=${v.animate} exit=${v.exit} transition=${{ duration:0.35, ease:'easeInOut' }}>
+                        <${HurufScreen} onBack=${() => setPage('home')} />
+                    <//>
+                `}
+                ${page === 'angka' && html`
+                    <${motion.div} key="angka" initial=${v.initial} animate=${v.animate} exit=${v.exit} transition=${{ duration:0.35, ease:'easeInOut' }}>
+                        <${AngkaScreen} onBack=${() => setPage('home')} />
+                    <//>
+                `}
+                ${page === 'warna' && html`
+                    <${motion.div} key="warna" initial=${v.initial} animate=${v.animate} exit=${v.exit} transition=${{ duration:0.35, ease:'easeInOut' }}>
+                        <${WarnaScreen} onBack=${() => setPage('home')} />
+                    <//>
+                `}
+                ${page === 'bentuk' && html`
+                    <${motion.div} key="bentuk" initial=${v.initial} animate=${v.animate} exit=${v.exit} transition=${{ duration:0.35, ease:'easeInOut' }}>
+                        <${BentukGame} onBack=${() => setPage('home')} />
+                    <//>
+                `}
+            <//>`;
+        }
+
+        /* ============================================
+           MOUNT
+        ============================================ */
+        const loadingEl = document.getElementById('loading-screen');
+        const appEl = document.getElementById('app-root');
+
+        // Timeout error handling
+        const timeout = setTimeout(() => {
+            if (!appEl.classList.contains('show')) {
+                loadingEl.innerHTML = '<p style="color:#EF476F;font-size:16px;padding:20px;text-align:center;max-width:300px;">Memuat terlalu lama. Periksa koneksi internet lalu refresh halaman.</p>';
+            }
+        }, 20000);
+
+        try {
+            const root = createRoot(appEl);
+            root.render(React.createElement(App));
+            clearTimeout(timeout);
+
+            // Animasi transisi loading → app
+            loadingEl.classList.add('hide');
+            setTimeout(() => {
+                loadingEl.style.display = 'none';
+                appEl.classList.add('show');
+            }, 500);
+        } catch (e) {
+            clearTimeout(timeout);
+            loadingEl.innerHTML = '<p style="color:#EF476F;font-size:16px;padding:20px;text-align:center;">Terjadi kesalahan. Silakan refresh halaman.</p>';
+        }
+    </script>
+</body>
+</html>
